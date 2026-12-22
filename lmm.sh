@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 set -euo pipefail
-python -u ./exp/exp_main.py "$@"
+python -u run_longExp.py "$@"
