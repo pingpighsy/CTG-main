@@ -239,7 +239,7 @@ def main():
     weight_dir = opts.weight_dir.resolve()
     os.chdir(Path(__file__).resolve().parent)
     for horizon in opts.pred_len:
-        setting = f"LSTT_fM_s1_p{horizon}_food_111_l_0.5_seed_2021"
+        setting = f"LSTT_fM_s1_p{horizon}"
         path = weight_dir / setting / "checkpoint.pth"
         print(f"Testing {path} with {opts.mode}", flush=True)
         if not path.is_file():
