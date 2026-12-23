@@ -1,4 +1,3 @@
-"""Evaluate the supplied LSTT checkpoints using the project's long-term test."""
 import argparse
 import os
 from pathlib import Path
@@ -8,7 +7,7 @@ import torch
 import random
 from data_provider.data_factory import data_provider
 from exp.exp_basic import Exp_Basic
-from models import  iTransformer, NLinear, PatchTST, LSTM, RNN, LSTT
+from model import  LSTT
 from utils.tools import EarlyStopping, adjust_learning_rate
 from utils.metrics import metric
 import utils.metrics as metrics
@@ -31,11 +30,6 @@ class Exp_Main(Exp_Basic):
 
     def _build_model(self):
         model_dict = {
-            'NLinear': NLinear,
-            'iTransformer': iTransformer,
-            'PatchTST': PatchTST,
-            'LSTM': LSTM,
-            'RNN': RNN,
             'LSTT': LSTT,
         }
         model = model_dict[self.args.model].Model(self.args).float()
@@ -86,7 +80,7 @@ class Exp_Main(Exp_Basic):
         return
 
 
-    def metric_pred(self, old_csv, tar_col, preds, trues, index_dict, strategy="mean"):# mean/max/min/first/last
+    def metric_pred(self, old_csv, tar_col, preds, trues, index_dict, strategy="mean"):
         if not os.path.exists('./result'):
             os.makedirs('./result')
 
@@ -96,7 +90,7 @@ class Exp_Main(Exp_Basic):
 
         assert strategy in ['mean', 'max', 'min', 'first', 'last']
 
-        temp_d = dict()#record prediction results for each day, so then computing max/min/mean conveniently
+        temp_d = dict()
         for i in range(real_PD.shape[0]):
             pred = real_PD[i]
             test_fi_index = index_dict[str(i)] + self.args.seq_len
@@ -156,14 +150,6 @@ class Exp_Main(Exp_Basic):
 
         return result_path
          
-
-
-    """
-    Long term forecast
-    Food information follows a cycle of seq_1en 
-    eg setting 3-3
-    first 3 days food are ground-truth, food of 4-6 / 7-10 /... days are same as 1-3 days
-    """
     def longterm_predict(self, test_data, inputx):
         i=0
         k=0
@@ -184,14 +170,9 @@ class Exp_Main(Exp_Basic):
             with torch.no_grad():
                 food = history_GT_food
                 for item in range(temp_df.shape[0] + 1 - sample_len):
-                    # print("input",input.shape)
                     torch.set_printoptions(profile="full")
                     np.set_printoptions(threshold=np.inf)
-                    # print("input",input[0][0])
-                    if 'Linear' in self.args.model or 'TST' in self.args.model or self.args.model == "LSTT":
-                        output = self.model(input)
-                    elif self.args.model == "iTransformer" or self.args.model == "LSTM" or self.args.model == "RNN":#itransformer
-                        output = self.model(input, x_mark_enc=None)
+                    output = self.model(input)
 
                     f_dim = -1 if self.args.features == 'M' else 0
                     output = output[:, -self.args.pred_len:, f_dim:]
@@ -219,7 +200,6 @@ class Exp_Main(Exp_Basic):
 
 def load_weights(model, path):
     state = torch.load(path, map_location="cpu", weights_only=True)
-    # The older attention projections have different names but matching shapes.
     for old, new in (("meal_f1", "query"), ("weight_f", "key"), ("meal_f2", "value")):
         for attr in ("weight", "bias"):
             src = f"layers.m2w.{old}.{attr}"
@@ -250,13 +230,12 @@ def main():
             image=int(opts.mode == "image"), text=int(opts.mode != "image"),
             text_from_img=opts.mode == "lmm", fusion="NO", food_individual=False,
             breakfast=1, lunch=1, supper=1, Lambda=0.5, batch_size=32,
-            root_path="./dataset/", image_root="./dataset/", feature_path="./features",
+            root_path="./dataset/", image_root="./dataset/", feature_path="../features",
             data_path="data.csv", target="weight", train_only=False,
             use_gpu=torch.cuda.is_available(), gpu=0,
         )
         exp = Exp_Main(args)
         load_weights(exp.model, path)
-        # Already loaded above. Skip the default checkpoint lookup in test().
         exp.test(setting, test=0)
         del exp
 
